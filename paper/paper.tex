@@ -1,0 +1,493 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{Are Ireland's High-Value Datasets Ready for the City? A FAIR and HVD Compliance Audit of Public Transport and Air Quality Data in Dublin}
+
+\author{\IEEEauthorblockN{Author Name}
+\IEEEauthorblockA{\textit{MSc in Open Data Practice} \\
+\textit{National College of Ireland}\\
+Dublin, Ireland \\
+Student ID: xxxxxxxx}}
+
+\maketitle
+
+\begin{abstract}
+Since June 2024, Implementing Regulation (EU) 2023/138 requires public bodies to publish high-value datasets (HVDs) openly, through APIs and bulk download, under CC BY 4.0 or a more open licence, with metadata naming the applicable legislation. This paper asks how far Ireland's public transport and air quality data meet the FAIR principles and these rules, and which governance gaps limit their use for urban planning in Dublin. Five data.gov.ie records were audited: the NTA GTFS feed, two EPA INSPIRE HVD records, Tailte \'Eireann Small Areas 2022 and Dublin City Council air monitoring data. A reproducible Python workflow harvested CKAN metadata, data.europa.eu Metadata Quality Assessment (MQA) results and live link checks, and scored each record on a transparent 15-indicator rubric (12 FAIR, 3 HVD). The records scored 47--60\%, 10--20 points below their MQA ratings. Only one record passed the EU applicable-legislation check, none used machine-recognised licences or format vocabularies, and the EPA ``Air Quality Data -- HVD'' record held no measured values. A test integration linked 2024 European Environment Agency data for 22 Dublin stations to 4,946 GTFS stops and 5,076 census small areas. It needed four coordinate reference systems, an axis-order fix and location matching, because the EPA and EEA share no station identifier. PM\textsubscript{2.5} rose with transit intensity ($\rho=0.47$, $p=0.035$). HVD compliance on paper does not yet mean integration-ready data; most gaps are low-cost metadata fixes.
+\end{abstract}
+
+\begin{IEEEkeywords}
+open data governance, FAIR principles, high-value datasets, DCAT-AP, data quality, GTFS, air quality, interoperability
+\end{IEEEkeywords}
+
+\section{Introduction}
+Cities need to combine data from many owners to plan for cleaner air and better public transport. In Dublin, the people who decide where to put a bus corridor, a low-traffic zone or a new school need to know how transport, air pollution and population overlap. Open data promises this: if the National Transport Authority (NTA), the Environmental Protection Agency (EPA), Tailte \'Eireann and the Central Statistics Office (CSO) all publish openly, anyone should be able to join their data. In practice, open publication and easy integration are different things \cite{janssen2012}.
+
+The European Union has turned part of this promise into law. The Open Data Directive \cite{odd2019} created the concept of high-value datasets, and Implementing Regulation (EU) 2023/138 \cite{hvd2023} lists them in six categories, including \emph{earth observation and environment} and \emph{mobility}. Since 9 June 2024, these datasets must be free, machine-readable, available through APIs and bulk download, licensed under CC BY 4.0 or a more permissive licence, and described with metadata. The DCAT-AP HVD profile \cite{dcatapHVD} adds two metadata properties, the HVD category and the applicable legislation, so that compliance can be checked automatically. Ireland is a strong performer: it scored 99.2\% for policy and 96\% for its portal in the 2024 Open Data Maturity assessment, but a lower 88.1\% for quality \cite{odm2024,odmIE2024}. Its Open Data Strategy 2023--2027 commits public bodies to publish HVDs \cite{ieods2023}. This makes Ireland a good test case: if gaps appear here, they are likely to appear elsewhere too.
+
+The FAIR principles \cite{wilkinson2016} give a second lens. They ask whether data are Findable, Accessible, Interoperable and Reusable by both people and machines. FAIR began in research data management, but its ideas apply equally to government portals \cite{jacobsen2020}. The HVD Regulation and FAIR overlap but are not the same: a dataset can carry an open licence and an API and still be hard to find, link or interpret.
+
+This paper therefore asks: \emph{To what extent do Ireland's high-value datasets on public transport and ambient air quality comply with FAIR principles and EU interoperability standards, and what governance gaps limit their integration for sustainable urban planning in Dublin?} Three sub-questions guide the work:
+\begin{itemize}
+\item \textbf{SQ1:} How do the selected datasets score against FAIR and the HVD Regulation, and how do these scores compare with the EU portal's own quality rating?
+\item \textbf{SQ2:} Which gaps in licensing, DCAT-AP metadata and coordinate reference systems (CRS) appear?
+\item \textbf{SQ3:} What does a test integration, linking air quality stations to GTFS stops and census small areas, reveal about these gaps in practice?
+\end{itemize}
+
+The paper makes three contributions. First, it gives a transparent, evidence-linked rubric that joins FAIR and HVD checks. Second, it audits real Irish HVD records against both the rubric and the official MQA. Third, it shows, through a working integration, which gaps actually cost time and which are cosmetic. Section~II reviews related work. Section~III describes the data, workflow and governance choices. Section~IV presents and discusses the results, and Section~V concludes.
+
+\section{Related Work}
+
+\subsection{Open government data and its governance}
+Early open government data (OGD) research focused on benefits and barriers. Janssen \textit{et al.} \cite{janssen2012} showed that the benefits of OGD, such as transparency, innovation and better policy, are often assumed rather than shown, and they named the ``myth'' that publishing data is enough to create value. Barriers included poor data quality, missing metadata and a lack of context for users. Zuiderwijk and Janssen \cite{zuiderwijk2014} compared OGD policies across Dutch public bodies and found that policies say little about data quality or how data should be linked. Attard \textit{et al.} \cite{attard2015} reviewed OGD initiatives and described a life cycle from creation to reuse, in which reuse is the weakest stage. These studies agree that governance must cover the whole chain, not only release. Their limitation is that they rest on policy documents and interviews, so they rarely test whether published datasets can actually be combined. The present study responds by testing reuse directly.
+
+The EU has since moved from encouraging openness to requiring it. The Open Data Directive \cite{odd2019} and the HVD Regulation \cite{hvd2023} set legal minimums, and INSPIRE \cite{inspire2007} has required harmonised spatial data since 2007. Policy studies in the Open Data Maturity series rate countries on policy, portal, impact and quality \cite{odm2024}. They are useful for comparison, but they work at country level and rely partly on self-reporting, so they cannot show what a single dataset looks like to a developer.
+
+\subsection{The FAIR principles and how to measure them}
+Wilkinson \textit{et al.} \cite{wilkinson2016} defined 15 FAIR principles, such as F1 (a globally unique, persistent identifier), I2 (vocabularies that themselves follow FAIR) and R1.1 (a clear, accessible licence). The principles are deliberately technology-neutral, which helped adoption but also made them open to interpretation. Jacobsen \textit{et al.} \cite{jacobsen2020} documented these interpretations and showed that communities read ``rich metadata'' or ``community standard'' in different ways. Mons \textit{et al.} \cite{mons2017} warned that FAIR is not the same as open, and that the word was already being used as a label without substance.
+
+To turn principles into tests, Wilkinson \textit{et al.} \cite{wilkinson2019} proposed community-governed maturity indicators and an automated evaluator, and Devaraju and Huber \cite{devaraju2021} built F-UJI, which tests research data objects against FAIRsFAIR metrics. These tools are strong on persistent identifiers and machine-readable metadata, which are common in research repositories. They fit government portals less well, where identifiers are portal URLs and where legal duties, such as an HVD licence, matter as much as technical features. Automated FAIR scores are also hard to explain to a publisher, because they rarely show the evidence behind each point. This study therefore uses a smaller rubric in which every score is tied to a recorded piece of evidence.
+
+\subsection{Metadata quality on open data portals}
+A second strand measures metadata quality across portals. Umbrich \textit{et al.} \cite{umbrich2015} monitored portals over time and found missing licences, broken links and inconsistent formats. Neumaier \textit{et al.} \cite{neumaier2016} mapped CKAN, Socrata and OpenDataSoft metadata to DCAT and scored existence, conformance and openness, showing that many ``open'' datasets lacked a machine-readable licence. Kubler \textit{et al.} \cite{kubler2018} compared portals with the Analytic Hierarchy Process and showed that portal rankings change with the weights chosen. Vetr\`o \textit{et al.} \cite{vetro2016} defined a quality framework for the data itself, covering completeness, accuracy and timeliness, and applied it to Italian OGD. The EU portal now runs its own Metadata Quality Assessment (MQA), based on DCAT-AP and the FAIR dimensions \cite{odm2024}. A clear lesson from this work is that scores depend on the model behind them. Few studies compare the official MQA with an independent rubric for the same datasets, which this paper does.
+
+\subsection{High-value datasets and EU interoperability}
+Research on HVDs is still new. Nikiforova \textit{et al.} \cite{nikiforova2023} reviewed how HVDs are identified and found that most work asks \emph{which} datasets are valuable, not whether published HVDs meet the rules. A 2024 data.europa.eu study of 24 HVDs in four countries found that 8 lacked references to the relevant regulation and 6 were published only in the national language \cite{hvdfind2024}. These are early signs that HVD metadata are incomplete. The DCAT-AP HVD profile \cite{dcatapHVD}, built on W3C DCAT \cite{dcat3}, provides the properties needed for automated checks. Ireland was not covered by that study, and no study we found tests Irish HVDs on transport and air quality together.
+
+Mobility data also fall under other rules. Public transport timetables are governed by the Delegated Regulation on multimodal travel information services \cite{mmtis2017}, and GTFS \cite{gtfs} has become the community standard for them. Air quality measurements are reported to the European Environment Agency (EEA) under the ambient air quality directives \cite{aaqd2024}, and the EEA re-publishes them for all of Europe \cite{eeadl}. Each regime has its own identifiers, formats and portals, which raises the question of how they fit together.
+
+\subsection{Integrating open data for urban planning}
+Kitchin \cite{kitchin2014} described the ``real-time city'' built on data streams, and warned that data-driven urbanism depends on the quality, ownership and politics of the underlying data. Transport and air quality are a natural pair for such work, because traffic is a main source of urban nitrogen dioxide (NO\textsubscript{2}). Yet most integration studies treat data preparation as a technical step and do not report how much governance friction it involved.
+
+\subsection{Open knowledge practices and reproducibility}
+Open data are only one part of open knowledge practice. The same values, openness, reuse and the ability to check results, apply to the methods used to analyse data. Rule \textit{et al.} \cite{rule2019} set out rules for sharing analyses as Jupyter notebooks, such as recording dependencies, documenting each step and making data retrieval part of the notebook, so that others can rerun the work. FAIR assessment tools follow the same idea by publishing their metrics and code \cite{wilkinson2019,devaraju2021}. Yet many open data audits publish only their scores, not the pipeline behind them, which makes them hard to repeat as portals change \cite{umbrich2015}. This study treats its own workflow as an open knowledge product: one notebook that fetches every input from official APIs, logs provenance and regenerates every table and figure.
+
+\subsection{Accountability, sustainability and ethics of open data}
+Governance research stresses that open data need an owner after release. Attard \textit{et al.} \cite{attard2015} found that few initiatives plan for maintenance, so datasets decay as links break and formats change. Umbrich \textit{et al.} \cite{umbrich2015} measured this decay directly, finding that portal content changes and disappears over time. Zuiderwijk and Janssen \cite{zuiderwijk2014} showed that responsibility for quality is often unclear when one body collects data and another publishes it. This is relevant to air quality, where the EPA operates the national network, the EEA republishes the values, and local authorities such as DCC publish their own files. On the ethical side, Kitchin \cite{kitchin2014} warned that city data can create a false sense of objectivity, because sensor placement, coverage and processing are choices that shape what the data show. Mons \textit{et al.} \cite{mons2017} add that FAIR data must also be interpretable, which requires context such as provenance and method. Together, these works suggest that an audit should look beyond whether a file can be downloaded, and ask who is accountable for it, how it will be kept usable, and how it could be misread. The methodology below builds these questions into the governance plan.
+
+\subsection{Gap addressed}
+Prior work either audits metadata at scale without testing reuse \cite{neumaier2016,kubler2018}, or uses open data for analysis without auditing it. FAIR tools are built for research data \cite{devaraju2021}, and HVD studies have not yet covered Ireland or combined compliance with an integration test \cite{hvdfind2024}. This study links the three: a FAIR and HVD audit, a comparison with the official MQA, and a test integration that turns each gap into a measurable cost.
+
+\section{Methodology: Data Governance and Open Data Strategy}
+
+\subsection{Research design}
+The study is a structured audit followed by an applied test (Fig.~\ref{fig:workflow}). SQ1 and SQ2 are answered from metadata and live checks; SQ3 is answered by building the integration and logging every problem met along the way. All steps run from one Python notebook, which downloads its own inputs, so the results can be regenerated.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=3.2mm and 3mm,
+  box/.style={draw, rounded corners=1.5pt, align=center, font=\scriptsize, minimum height=6.5mm, text width=19mm, fill=blue!4},
+  src/.style={box, fill=gray!10},
+  res/.style={box, fill=green!8},
+  >={Stealth[length=1.6mm]}]
+\node[src] (ckan) {data.gov.ie\\CKAN API};
+\node[src, right=of ckan] (mqa) {data.europa.eu\\MQA API};
+\node[src, right=of mqa] (raw) {Data files\\GTFS, GML, Parquet};
+\node[box, below=of ckan] (s1) {1. Extract\\metadata + links};
+\node[box, below=of raw] (s2) {2. Download\\(SHA-256 log)};
+\node[box, below=of s1] (s4) {4. Score 15\\FAIR/HVD indicators};
+\node[box, below=of s2] (s3) {3. Clean,\\reproject to ITM};
+\node[box, below=of s3] (s5) {5. Integrate\\stations--stops--SAs};
+\node[res, below=of s4] (o1) {Scores, heatmap\\vs MQA (SQ1--2)};
+\node[res, below=of s5] (o2) {Coverage, map,\\issue log (SQ2--3)};
+\draw[->] (ckan) -- (s1); \draw[->] (mqa) -- (s1); \draw[->] (raw) -- (s2);
+\draw[->] (s1) -- (s4); \draw[->] (s2) -- (s3); \draw[->] (s3) -- (s5);
+\draw[->] (s4) -- (o1); \draw[->] (s5) -- (o2);
+\draw[->, dashed] (s1.east) -- node[above, font=\tiny]{links} (s2.west);
+\end{tikzpicture}
+\caption{Research workflow. Grey: open sources; blue: notebook steps; green: outputs used in Section IV.}
+\label{fig:workflow}
+\end{figure}
+
+\subsection{Data sources and justification}
+Table~\ref{tab:data} lists the sources. The five data.gov.ie records are the objects of the audit. They were chosen because they are the national records that a Dublin planner would use for transit supply, air pollution and population. Three are labelled as HVDs by their publishers: the NTA GTFS feed (mobility) and two EPA INSPIRE records (environment). The Tailte \'Eireann Small Areas and Dublin City Council (DCC) records act as non-HVD comparisons. Two further sources are used only for the integration. The EEA Air Quality Download Service \cite{eeadl} supplies verified (E1a) 2024 measurements, because the EPA HVD record holds no values. The CSO Census 2022 Small Area Population Statistics (SAPS) \cite{saps2022} supply resident counts for the 5,076 small areas in Dublin.
+
+\begin{table*}[t]
+\caption{Data sources used in the audit and the integration (all accessed December 2026)}
+\label{tab:data}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{3.4cm}p{1.8cm}p{1.9cm}p{1.9cm}p{2.1cm}p{2.3cm}p{2.9cm}@{}}
+\toprule
+Dataset (portal) & Publisher & HVD category on portal & Licence on portal & Access & Format / native CRS & Role in this study \\
+\midrule
+GTFS, all operators (data.gov.ie) & NTA & Mobility & CC BY 4.0 & API and bulk zip & GTFS (CSV); WGS84 & Audit; 4,946 Dublin stops and weekday departures \\
+INSPIRE Air Quality Monitoring Stations -- HVD (data.gov.ie) & EPA & Earth obs.\ and environment & CC BY 4.0 & Bulk zip (no API) & INSPIRE GML; EPSG:4258 & Audit; 235 station entries, 60 in Dublin \\
+INSPIRE Air Quality Data -- HVD (data.gov.ie) & EPA & Earth obs.\ and environment & CC BY 4.0 & Bulk zip (no API) & INSPIRE GML; EPSG:4258 & Audit; expected to hold measurements \\
+Small Areas 2022, generalised 20 m (data.gov.ie) & Tailte \'Eireann & None & Blank & API (ArcGIS) and bulk & GeoJSON, SHP, GPKG; WGS84 / ITM & Audit (non-HVD); 5,076 Dublin small areas \\
+Air Pollution Monitoring Data (data.gov.ie) & Dublin City Council & None & CC BY 4.0 & Bulk files & CSV, XLS, ODS & Audit (non-HVD comparison) \\
+\midrule
+Verified (E1a) measurements 2024 & EEA & -- & Reuse with attribution & API, Parquet files & Parquet; register in WGS84 & NO\textsubscript{2}, PM\textsubscript{10}, PM\textsubscript{2.5} annual means \\
+Census 2022 SAPS & CSO & -- & CC BY 4.0 & Bulk CSV & CSV (GUID key) & Residents per small area \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Metadata extraction}
+For each record, the notebook calls the CKAN \texttt{package\_show} API and stores the full JSON. It reads the licence, description length, keywords, formats, modification date and the two HVD fields that data.gov.ie exposes, \texttt{hvd\_category} and \texttt{applicable\_legislation}. It then finds the same record on data.europa.eu and downloads its MQA results, keeping the pass or fail value of each metric at dataset and distribution level. Finally, it sends an HTTP request to every resource link and records the status code. These three sources are the evidence base for the rubric.
+
+\subsection{FAIR and HVD rubric}
+Table~\ref{tab:rubric} defines the 15 indicators. Twelve follow the FAIR sub-principles as interpreted for DCAT-AP metadata \cite{wilkinson2016,jacobsen2020}, and three test the HVD Regulation \cite{hvd2023}. Each indicator scores 0 (absent), 1 (partial) or 2 (met), for a maximum of 30. Each score is computed by a written rule from recorded evidence, and the rule and evidence are stored beside the score. For example, I2 counts four vocabulary checks in the MQA (format, media type, access rights and licence) and scores 2 if three or more pass. HVD3 gives one point for the data.gov.ie HVD fields and one for passing the MQA applicable-legislation check. A separate file allows an author to override a score, but only with a written justification; no overrides were used. This design answers the criticism that FAIR scores are hard to audit \cite{wilkinson2019,devaraju2021}. The rubric is compared with the MQA score of the same record.
+
+\begin{table}[t]
+\caption{Rubric indicators (0 = absent, 1 = partial, 2 = met)}
+\label{tab:rubric}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lp{6.9cm}@{}}
+\toprule
+Code & Rule (evidence source) \\
+\midrule
+F1 & adms:identifier present (2); portal URI only (1) [MQA] \\
+F2 & description $\ge$200 characters; $\ge$3 keywords; one point each [CKAN] \\
+F3 & dcat:downloadURL on distributions (2); accessURL only (1) [MQA] \\
+F4 & listed on data.gov.ie (1) and data.europa.eu (+1) \\
+A1 & all links answer HTTPS 200 (2); some (1) [link check] \\
+A2 & dct:accessRights present (+1), from EU vocabulary (+1) [MQA] \\
+I1 & formats machine-interpretable (+1) and non-proprietary (+1) [MQA] \\
+I2 & vocabulary checks passed: 3--4 (2); 1--2 (1) [MQA] \\
+I3 & spatial, temporal, relation present: 2+ (2); 1 (1) [MQA] \\
+R1.1 & licence on record (1), recognised as known licence (2) \\
+R1.2 & modified date (1) plus dct:provenance (2) \\
+R1.3 & declared community standard, e.g. GTFS, INSPIRE (2) \\
+HVD1 & CC BY 4.0 or more open (2); other licence (1); blank (0) \\
+HVD2 & API (+1) and bulk download (+1) \\
+HVD3 & national HVD tags (+1); EU applicable legislation passed (+1) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cleaning and harmonisation}
+All layers were reprojected to Irish Transverse Mercator (ITM, EPSG:2157), so that distances are in metres. The EPA GML stores positions in ETRS89 (EPSG:4258), whose official axis order is latitude, longitude; the parser swaps the axes before use. The same file also quotes each station in the legacy TM65 Irish Grid (EPSG:29902) as free text, which was used as an independent check. EEA station locations were requested from the EEA's ArcGIS service in WGS84, because its default output is Web Mercator. GTFS stops are in WGS84 by specification \cite{gtfs}. The Small Areas were filtered to the Dublin NUTS~3 region, giving 5,076 areas, and joined to SAPS on the small area GUID; all 5,076 matched.
+
+For air quality, the notebook requested hourly NO\textsubscript{2}, PM\textsubscript{10} and PM\textsubscript{2.5} and daily PM\textsubscript{10} and PM\textsubscript{2.5}, because most Irish PM monitors report daily values. Each Parquet file holds the full history of a sampling point, so values were filtered to 2024 and to valid records. Annual means were computed per station and pollutant, with data capture as the share of expected hours or days. Where both an hourly and a daily series existed, the one with higher capture was kept. For GTFS, departures were counted on one representative weekday, Wednesday 13 January 2027, which lies inside the feed's calendar (18 December 2026 to 6 December 2027).
+
+\subsection{Test integration}
+The integration asks a simple planning question: how much public transport and how many residents lie near each Dublin air quality station? For each of the 22 Dublin EEA stations, the notebook counts stops, stops with service and weekday departures within 400 m and 800 m (about five and ten minutes' walk). Residents are estimated by area-weighting: each small area contributes its population in proportion to the share of its area inside the buffer. EPA HVD stations were matched to EEA stations by nearest location within 250 m, because the two files share no identifier. Every problem met was written to an issue log, which is the main evidence for SQ3. Spearman's rank correlation was used to compare pollution with transit intensity, because the sample is small and not normally distributed.
+
+\subsection{Open data management plan}
+The project followed a short data management plan based on FAIR, summarised in Table~\ref{tab:dmp}. Its purpose was to make the study itself meet the standard it applies to others. Raw downloads, cleaned layers and outputs are kept in separate folders, so that no source file is changed in place. Every derived table is written as CSV or GeoPackage, which are open formats, and every figure can be regenerated from them.
+
+\begin{table}[t]
+\caption{Data management plan for the study}
+\label{tab:dmp}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{1.75cm}p{6.45cm}@{}}
+\toprule
+Aspect & Practice \\
+\midrule
+Collection & Only official APIs and download services; no scraping of web pages; requests are cached to limit load \\
+Provenance & Manifest with URL, date and SHA-256 hash for every file; EEA request parameters saved as JSON \\
+Storage & \texttt{data/raw}, \texttt{data\_clean}, \texttt{outputs}; raw files never edited \\
+Formats & CSV, GeoPackage, PNG and PDF outputs; ITM (EPSG:2157) for all layers \\
+Licensing & Sources CC BY 4.0 or reuse with attribution; attribution kept in references and manifest \\
+Privacy & Aggregated, non-personal data only; results reported per station \\
+Quality & Validity flags applied; data capture reported; every rubric score stored with its rule and evidence \\
+Sharing & Notebook and outputs can be published under an open licence for reuse and checking \\
+Preservation & Notebook runs in a clean Colab or Jupyter session and installs its own packages \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Governance, compliance and ethics}
+\emph{Licensing.} All data used are open: CC BY 4.0 for the data.gov.ie records, and the EEA and CSO allow reuse with attribution. Attribution is kept in the download log and in the reference list. The Tailte record has no licence on data.gov.ie, although the source page states CC BY 4.0; the study used it on that basis but records the gap.
+
+\emph{Privacy.} No personal data within the meaning of the GDPR were processed, so no data protection impact assessment was needed. SAPS are published aggregates, and the smallest unit, the small area, holds between about 50 and 200 dwellings. Results are reported only at station level, so no individual or household can be identified.
+
+\emph{Responsible interpretation.} Monitoring stations are not placed at random; many are sited near traffic on purpose. Any link between transit and pollution is therefore descriptive, not causal, and must not be read as ``public transport causes pollution''. Buses share roads with private traffic.
+
+\emph{Sustainability and reproducibility.} Following open knowledge practice \cite{rule2019}, the notebook caches every download and stores its SHA-256 hash, URL and date in a manifest, so a later run can show if a source changed. It uses only open-source Python libraries (pandas, GeoPandas, pyproj, Shapely, Matplotlib) and needs no keys or paid services. Data are downloaded once and reused, which limits load on public APIs.
+
+\section{Evaluation and Results}
+
+\subsection{FAIR and HVD compliance (SQ1)}
+Fig.~\ref{fig:heat} shows the indicator scores, and Table~\ref{tab:scores} gives totals. No record exceeded 60\%. The NTA GTFS feed scored highest (18/30), and it was the only record to earn full HVD marks: it carries the HVD category and the applicable legislation on data.gov.ie, and it passes the MQA legislation check. The two EPA HVD records scored 16/30 each. They are licensed CC BY 4.0, but they have no API, an empty description on data.gov.ie, and no applicable legislation in the metadata, so they scored 0 on HVD3 although they are labelled as HVDs. DCC scored 15 and Tailte 14. Tailte's low score comes from the missing licence, which costs points on R1.1, I2 and HVD1 at once.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{fig_heatmap.pdf}
+\caption{Rubric scores by dataset and indicator (green = met, beige = partial, red = absent). Vertical lines separate F, A, I, R and HVD groups.}
+\label{fig:heat}
+\end{figure*}
+
+\begin{table}[t]
+\caption{Rubric totals compared with the EU MQA}
+\label{tab:scores}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+Dataset & F & A & I & R & HVD & /30 & Rubric & MQA$^a$ \\
+\midrule
+NTA GTFS & 6 & 1 & 1 & 4 & 6 & 18 & 60.0\% & 70.0\% \\
+EPA AQ data & 6 & 2 & 1 & 4 & 3 & 16 & 53.3\% & 63.3\% \\
+EPA AQ stations & 6 & 2 & 1 & 4 & 3 & 16 & 53.3\% & 63.3\% \\
+DCC air pollution & 7 & 2 & 1 & 2 & 3 & 15 & 50.0\% & 66.7\% \\
+Tailte SA 2022 & 7 & 1 & 0 & 4 & 2 & 14 & 46.7\% & 66.7\% \\
+\bottomrule
+\multicolumn{9}{@{}p{8.4cm}@{}}{$^a$Dataset-level MQA score as a share of its maximum, from the MQA API.}
+\end{tabular}
+\end{table}
+
+The rubric was 10 to 20 points lower than the MQA dataset-level score for every record. The ranking also differs: the MQA places DCC and Tailte above the EPA records, while the rubric places them last. The difference comes from what is weighted. The MQA rewards the presence of many metadata fields, most of which all five records have, such as title, publisher, contact point and dates. The rubric gives equal weight to interoperability and legal duties, where the records are weak. This supports Kubler \textit{et al.} \cite{kubler2018}: quality scores depend on the model, and a high portal score can hide gaps that matter for reuse.
+
+Table~\ref{tab:hvdreq} looks at the three HVD records from the Regulation's side. It lists the main publication duties and whether the evidence shows them met. Every record is free of charge, machine-readable and available in bulk. The differences lie in APIs, licence expression and the HVD metadata. Read this way, the NTA feed is close to full compliance, while the EPA records meet the duties on openness but not those that let others find and check them.
+
+\begin{table}[t]
+\caption{HVD publication duties against the evidence for the three HVD records}
+\label{tab:hvdreq}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{3.9cm}ccc@{}}
+\toprule
+Duty under Regulation (EU) 2023/138 & NTA GTFS & EPA data & EPA stations \\
+\midrule
+Free of charge & \checkmark & \checkmark & \checkmark \\
+Machine-readable format & \checkmark & \checkmark & \checkmark \\
+Bulk download & \checkmark & \checkmark & \checkmark \\
+Application programming interface & \checkmark & -- & -- \\
+CC BY 4.0 or more permissive & \checkmark & \checkmark & \checkmark \\
+Licence machine-recognised (EU URI) & -- & -- & -- \\
+HVD category in metadata & \checkmark & \checkmark & \checkmark \\
+Applicable legislation in metadata & \checkmark & -- & -- \\
+Content matches the HVD scope & \checkmark & --$^a$ & \checkmark \\
+\bottomrule
+\multicolumn{4}{@{}p{8.4cm}@{}}{$^a$Holds station metadata, not measured values.}
+\end{tabular}
+\end{table}
+
+\subsection{Metadata, licensing and CRS gaps (SQ2)}
+Table~\ref{tab:mqa} shows the MQA metrics that drive the gaps. Four patterns stand out.
+
+\begin{table}[t]
+\caption{Selected MQA checks passed (DCC, EPA data, EPA stations, NTA, Tailte)}
+\label{tab:mqa}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+Level & Metric & DCC & EPA-D & EPA-S & NTA & Tailte \\
+\midrule
+Dataset & applicableLegislation & -- & -- & -- & \checkmark & -- \\
+Dataset & accessRights vocabulary & -- & -- & -- & -- & -- \\
+Dataset & adms:identifier & -- & -- & -- & -- & -- \\
+Dataset & spatial / temporal & -- & -- & -- & -- & -- \\
+Dataset & provenance & -- & -- & -- & -- & \checkmark \\
+Dataset & landingPage & \checkmark & -- & -- & \checkmark & -- \\
+Distrib. & knownLicence & -- & -- & -- & -- & -- \\
+Distrib. & formatFromVocabulary & -- & -- & -- & -- & -- \\
+Distrib. & machine-interpretable & -- & -- & -- & -- & -- \\
+Distrib. & non-proprietary & -- & -- & -- & -- & -- \\
+Distrib. & byteSize & -- & -- & -- & -- & -- \\
+Distrib. & downloadUrl status OK & \checkmark & \checkmark & \checkmark & \checkmark & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{HVD metadata are incomplete.} Three records carry an HVD category on data.gov.ie, but only the NTA record also names the applicable legislation, and only the NTA record passes this check on data.europa.eu. The two EPA records are therefore invisible to any automated HVD compliance check, even though they were published as HVDs. This matches the 2024 cross-country finding that one in three HVDs lacked a reference to the regulation \cite{hvdfind2024}.
+
+\emph{Licences are present but not machine-recognised.} Four records state CC BY 4.0, yet no distribution passed the MQA ``known licence'' check, which tests whether the licence is given as a URI from the EU licence vocabulary. A human reads ``CC-BY-4.0'' correctly, but a machine cannot rely on it. Tailte's record has no licence at all on data.gov.ie. This repeats, ten years on, the licence problems reported by Neumaier \textit{et al.} \cite{neumaier2016}.
+
+\emph{Vocabularies are not used.} No record passed the format-vocabulary, machine-interpretable or non-proprietary checks, and none declares access rights from the EU vocabulary. The formats themselves are open (CSV, GML, GTFS), so this is a labelling gap, not a format gap. It still lowers I1 and I2 for every record, and it stops portals from filtering by format reliably.
+
+\emph{Spatial and CRS information is missing from the metadata.} No record passed the spatial or temporal coverage checks, and no record states its CRS in the metadata. The CRS had to be found inside the files (Section~IV-C). The descriptions of the three HVD records on data.gov.ie were empty (0 characters), while DCC and Tailte gave 1,266 and 1,980 characters.
+
+\subsection{Integration test (SQ3)}
+The integration succeeded, but only after working around eight problems (Table~\ref{tab:issues}). Four of them are governance gaps rather than technical accidents.
+
+\begin{table}[t]
+\caption{Issues logged during the Dublin integration}
+\label{tab:issues}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.5cm}p{5.4cm}@{}}
+\toprule
+Issue & Evidence \\
+\midrule
+CRS harmonisation & 4 source CRSs (WGS84, ETRS89, Web Mercator default, ITM) reprojected to EPSG:2157 \\
+Axis order & EPA GML (EPSG:4258) stores latitude, longitude; swapped before use \\
+Duplicate coordinates & EPA free-text Irish Grid vs GML point: median 0 m, max 1 m apart \\
+No shared station ID & EPA GML has no EEA station code; 31 of 60 Dublin EPA entries matched by location ($\le$250 m) \\
+HVD record lacks values & ``Air Quality Data -- HVD'' GML holds facility metadata only; values taken from EEA (71 Irish stations with 2024 data) \\
+Low data capture & 8 station-pollutant series below 75\% capture \\
+Licence missing & Tailte Small Areas record on data.gov.ie \\
+Scope of HVD file & 60 of 235 EPA entries in Dublin; many are closed historical sites \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{The air quality HVD contains no air quality values.} Despite its title, the EPA ``Air Quality Data -- HVD'' record contains INSPIRE facility descriptions, not measurements. A planner who follows the national HVD record cannot compute an annual mean. The values had to be taken from the EEA, a European source, using its own station codes.
+
+\emph{There is no shared identifier.} The EPA file identifies stations by an INSPIRE local identifier built from the site name, while the EEA uses European station codes such as IE0098A. Only 31 of the 60 Dublin EPA entries matched an EEA station within 250 m; most of the rest are historical sites. Matching by location works for fixed monitors but would fail where two sites are close together. A single code in both files would remove this step.
+
+\emph{CRS handling is error-prone.} Four CRSs were involved, and the EPA's ETRS89 coordinates use latitude, longitude order. A naive reader would place every Dublin station in the Indian Ocean. The EPA file also stores a second location in the legacy Irish Grid as free text. The two agree to within 1 m, which is reassuring, but storing the same fact twice in two systems invites future drift.
+
+\emph{Daily and hourly reporting must be reconciled.} A first run that requested only hourly data found PM values for one Dublin station. Requesting daily data raised this to 20 of 22. Without knowledge of how Irish PM monitors report, a user would conclude that Dublin has almost no PM monitoring.
+
+\emph{Data quality is good once found.} The quality of the EEA values themselves was high. Most Dublin series had more than 95\% valid hours or days in 2024; the lowest among the Dublin NO\textsubscript{2} series was Blanchardstown at 83.9\%. Across Ireland, 8 station-pollutant series fell below the 75\% capture usually needed for an annual mean, and these are flagged in the outputs. The Small Areas and SAPS joined without loss (5,076 of 5,076), and the two independent EPA coordinate fields agreed to within 1~m. The friction in this study came from metadata and links, not from errors in the measurements.
+
+Table~\ref{tab:cov} and Figs.~\ref{fig:map} and~\ref{fig:scatter} show the resulting picture. Of the 4,946 GTFS stops in the Dublin region, 4,915 had service on the reference Wednesday. Coverage around stations is very uneven: Pearse Street has 160 stops and 37,196 weekday departures within 800 m, while Phoenix Park and Dublin Port have fewer than 300. NO\textsubscript{2} means ranged from 9.6 to 38.2~$\mu$g/m\textsuperscript{3}. All stations met the current annual limit of 40~$\mu$g/m\textsuperscript{3}, but 5 of the 15 stations with NO\textsubscript{2} data exceeded the 20~$\mu$g/m\textsuperscript{3} limit that applies from 2030 \cite{aaqd2024}. All PM\textsubscript{2.5} means (6.2--8.1~$\mu$g/m\textsuperscript{3}) were below the 2030 limit of 10~$\mu$g/m\textsuperscript{3}.
+
+\begin{table}[t]
+\caption{Most and least served Dublin stations (800 m; Wed. 13 Jan 2027)}
+\label{tab:cov}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Station (EEA code) & NO\textsubscript{2} & PM\textsubscript{10} & PM\textsubscript{2.5} & Stops & Departures & Residents \\
+\midrule
+Pearse St. (IE006AP) & 38.2 & 14.5 & 7.9 & 160 & 37,196 & 14,907 \\
+Coleraine St. (IE0105A) & -- & -- & -- & 134 & 30,512 & 24,326 \\
+Amiens St. (IE0029D) & 36.4 & 16.0 & 8.1 & 95 & 19,451 & 25,899 \\
+Winetavern St. (IE0098A) & 18.9 & 11.6 & 6.4 & 55 & 13,327 & 20,696 \\
+Kilmainham (IE005AP) & 32.5 & 13.2 & 7.8 & 44 & 9,028 & 12,453 \\
+\midrule
+Raheny (IE002AP) & -- & 10.5 & 6.4 & 15 & 1,046 & 1,723 \\
+Phoenix Park (IE0095A) & -- & 9.5 & 7.5 & 5 & 290 & 880 \\
+Dublin Port (IE028D) & 22.4 & 14.8 & 7.4 & 8 & 112 & 328 \\
+\bottomrule
+\multicolumn{7}{@{}p{8.4cm}@{}}{Pollutants: 2024 annual means in $\mu$g/m\textsuperscript{3}, EEA E1a; ``--'' = no 2024 series. Stops = stops with service on the reference day.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{fig_map.png}
+\caption{Dublin EEA stations coloured by 2024 NO\textsubscript{2} mean, with 800 m catchments (red circles), served GTFS stops (blue) and small areas (grey) in ITM. Most catchments in the centre overlap, while suburban stations such as Swords, Tallaght and Phoenix Park sit in sparse networks.}
+\label{fig:map}
+\end{figure*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_scatter.pdf}
+\caption{2024 annual means against weekday departures within 800 m (log scale). Dashed: current NO\textsubscript{2} limit; dotted: 2030 limits \cite{aaqd2024}.}
+\label{fig:scatter}
+\end{figure}
+
+Pollution tended to be higher where transit was denser, but the evidence is weak for NO\textsubscript{2}. PM\textsubscript{2.5} correlated with departures within 400 m ($\rho=0.47$, $p=0.035$, $n=20$) and with served stops within 800 m ($\rho=0.45$, $p=0.049$). For NO\textsubscript{2}, the correlation with departures within 400 m was $\rho=0.41$ ($p=0.12$, $n=15$). The highest NO\textsubscript{2} sites, Pearse Street, Amiens Street and Kilmainham, are city-centre traffic sites with dense bus service, so the pattern reflects road traffic in general, not buses alone. The main value of the result is not the correlation itself but the fact that it needed a European data source and four workarounds to compute.
+
+\subsection{Dataset profiles}
+Looking at each record in turn helps explain the scores.
+
+\emph{NTA GTFS.} This is the most mature record. It is tagged as an HVD with the applicable legislation, offers both an API and bulk files, and uses GTFS, a strong community standard \cite{gtfs}. Its weaknesses are an empty description on data.gov.ie and three resource links that did not respond during the audit, which lowered A1. The feed itself was clean: one merged file, a calendar covering a full year, and only 31 of 4,946 Dublin stops without service on the reference day.
+
+\emph{EPA HVD records.} Both are INSPIRE GML files with rich internal structure, and both carry CC BY 4.0. Their metadata are thin, with no description, no applicable legislation and no API. The station file mixes current and closed sites, which is useful for history but confusing for a user who wants today's network. The data file, as noted, contains no values.
+
+\emph{Tailte \'Eireann Small Areas.} The data are of high quality and are offered in many formats, including an API, but the portal record lacks a licence. The study confirmed the licence on the source page, which a machine cannot do. The record is also not tagged as an HVD, although statistical boundaries arguably fall within the geospatial category of the Regulation \cite{hvd2023}.
+
+\emph{DCC air pollution.} This record has the richest description, but its formats are spreadsheets, it has no API and no community standard, and it scored lowest on R1.3. It shows how a local authority can publish openly but outside the national and European structures that make integration easy.
+
+Fig.~\ref{fig:compare} summarises how the rubric and the MQA view each record. The MQA rewards the descriptive fields that DCC and Tailte fill in, while the rubric also rewards the legal and standards fields where GTFS leads.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig_compare.pdf}
+\caption{Rubric score by FAIR and HVD group (stacked, out of 30, shown as \%) against the MQA dataset-level score.}
+\label{fig:compare}
+\end{figure}
+
+\subsection{Discussion and implications}
+The three sub-questions point to one answer. Ireland's transport and air quality HVDs are open in the legal sense: the licences, the bulk downloads and, for GTFS, the API are in place. They are not yet interoperable in the FAIR sense. The gaps are not mainly in the data. GTFS, GML and Parquet are open, well-documented formats. They lie in the metadata and in the links between datasets: missing legislation tags, licences given as text, no CRS or spatial coverage in the metadata, and no shared station identifier.
+
+This has three implications. For publishers, most gaps are cheap to fix. Adding the applicable legislation URI and the licence URI to the EPA records would raise each by two to three points and make them visible to EU compliance checks. Adding the EEA station code to the EPA GML would remove the location-matching step. For the national portal, data.gov.ie already exposes HVD fields, so a validation rule could flag HVD records that have a category but no legislation. For policy, the results show that portal-level maturity, where Ireland scores highly \cite{odm2024}, does not guarantee dataset-level usability. Quality was already Ireland's weakest ODM dimension, and these results suggest why.
+
+A further finding is that the most useful air quality data for Dublin reached the user through the EEA, not through the national HVD record. This is efficient, but it splits governance: the EPA is responsible for the HVD, while the reusable values sit in a European service with different identifiers. Clear links between the two, in the metadata and in the identifiers, would protect users from mistakes.
+
+\subsection{Answer to the research question}
+Table~\ref{tab:answers} brings the findings together against the three sub-questions.
+
+\begin{table}[t]
+\caption{Summary of findings by sub-question}
+\label{tab:answers}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.7cm}p{4.0cm}p{3.4cm}@{}}
+\toprule
+SQ & Finding & Evidence \\
+\midrule
+SQ1 & Records score 47--60\% on FAIR+HVD, 10--20 points below MQA; GTFS leads & Fig.~\ref{fig:heat}, Table~\ref{tab:scores}, Fig.~\ref{fig:compare} \\
+SQ1 & Only 1 of 3 HVD records meets every HVD metadata duty & Table~\ref{tab:hvdreq} \\
+SQ2 & Licences not machine-recognised; Tailte licence blank & MQA knownLicence = 0 for all \\
+SQ2 & No format vocabularies, CRS or spatial coverage in metadata & Table~\ref{tab:mqa} \\
+SQ3 & Air quality HVD holds no values; EEA used instead & Table~\ref{tab:issues} \\
+SQ3 & No shared station ID; 4 CRSs; axis swap needed & Table~\ref{tab:issues} \\
+SQ3 & Busiest transit areas have highest NO\textsubscript{2}; 5 of 15 stations above 2030 limit & Table~\ref{tab:cov}, Figs.~\ref{fig:map}--\ref{fig:scatter} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Recommendations}
+Table~\ref{tab:recs} turns the gaps into actions. They are ordered by effort. The first four change only metadata and could be done in a single portal update.
+
+\begin{table}[t]
+\caption{Recommended fixes, owners and expected effect}
+\label{tab:recs}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}p{3.3cm}p{1.3cm}p{1.6cm}p{1.6cm}@{}}
+\toprule
+Fix & Owner & Indicators & Effort \\
+\midrule
+Add applicable legislation URI to HVD records & EPA & HVD3 & Low (metadata) \\
+Give licence as EU vocabulary URI; add Tailte licence & All; Tailte & R1.1, I2, HVD1 & Low (metadata) \\
+Write descriptions for HVD records & NTA, EPA & F2 & Low (metadata) \\
+State CRS, spatial and temporal coverage & All & I3 & Low (metadata) \\
+Add EEA station code to EPA GML & EPA & SQ3 integration & Medium \\
+Link the HVD record to the EEA values, or publish values & EPA & HVD scope, R1 & Medium \\
+Offer an API for EPA HVDs & EPA & HVD2 & Medium--high \\
+Portal rule: flag HVD records missing legislation & data.gov.ie & HVD3 (all) & Medium \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Limitations and risks}
+The study has several limitations. It audits five records, so the results describe these datasets, not all Irish HVDs. The rubric reflects one reasonable reading of FAIR; another weighting would change the totals, as Kubler \textit{et al.} \cite{kubler2018} showed, which is why every score is stored with its rule and evidence. The MQA is itself evolving, so scores may change after this audit. Metadata are a snapshot from December 2026. Reruns also depend on publishers keeping their download links open: on 21 December 2026 the NTA server refused the scripted GTFS download (HTTP 403) from a cloud notebook, although the same step had worked the day before. The notebook reuses a cached copy and tells the user how to add the file by hand, but this shows that access policy, not only metadata, is part of reusability.
+
+For the integration, there are only 22 Dublin stations, and NO\textsubscript{2} data exist for 15, so the correlations have low power. Station siting is purposive, and the analysis does not control for road traffic, so it cannot say what causes pollution. Using a single representative weekday ignores weekend and seasonal service changes. Area-weighted population assumes that residents are spread evenly within each small area. Finally, matching stations by location with a 250 m threshold is a methodological choice; a smaller threshold would have matched fewer EPA entries, but the EEA-based results would not change.
+
+The main ethical risk is misinterpretation. A map that places high pollution next to dense bus service could be used to argue against public transport. The paper therefore reports the result as descriptive and notes that buses share roads with all other traffic. A sustainability risk is link rot: three NTA resource links did not respond during the audit, and any future change to source URLs would break the notebook, which is why it logs hashes and fails gracefully, step by step.
+
+\subsection{Effect of alternative choices}
+Different choices would have changed some results. Relying on the national HVD record alone would have produced no pollutant values. Requesting only hourly data would have left PM data for one station instead of 20. Taking the EPA GML coordinates without the axis swap would have produced a map with no stations in Ireland. Using the MQA alone would have rated all five records as good and hidden the HVD3 and licence gaps. Each of these alternatives is plausible for a first-time user, which shows that governance gaps translate into real risks of wrong conclusions.
+
+\section{Conclusions and Future Work}
+This paper asked how far Ireland's public transport and air quality HVDs meet FAIR and EU interoperability rules, and what limits their integration in Dublin. The five audited records scored 47--60\% on a 15-indicator FAIR and HVD rubric, 10--20 points below their MQA rating. Only the NTA GTFS feed met all three HVD checks. The two EPA HVD records lacked the applicable legislation in their metadata, and the air quality HVD record contained no measured values. No record used machine-recognised licences or format vocabularies, and none described its CRS or spatial coverage in metadata. The test integration worked, but needed a European data source, four CRSs, an axis-order fix and location matching. Once built, it showed that the busiest transit areas in Dublin coincide with the highest NO\textsubscript{2}, and that a third of the stations with NO\textsubscript{2} data exceed the 2030 limit.
+
+The broader lesson is that legal compliance and practical interoperability are different goals. HVD rules set a floor for openness, while FAIR describes what makes data reusable. Most of the gaps found here are metadata and identifier issues that publishers could fix at low cost.
+
+Future work could extend the audit to all Irish HVD records through the same notebook, add the DCAT-AP HVD SHACL shapes as an automated validator, and repeat the audit each year to track progress. The integration could add traffic counts and GTFS-Realtime data to separate bus and general traffic effects, and use the new 2030 limits to rank where transport measures would help most. For policy, the results suggest that data.gov.ie could flag incomplete HVD records automatically, and that the EPA and EEA could publish a shared station code. These steps would bring Ireland's strong portal performance down to the level of the individual dataset, where planners actually work.
+
+\section*{Data and Code Availability}
+The notebook \texttt{HVD\_FAIR\_Dublin.ipynb} downloads all inputs, logs a SHA-256 manifest and regenerates every table, figure and statistic in this paper. It is available at \url{https://github.com/Hastam25124901/HVD-FAIR-Dublin} under the MIT licence; outputs are shared under CC BY 4.0.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
