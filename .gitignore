@@ -1,0 +1,24 @@
+# raw and cleaned data are re-downloaded by the scripts
+data/
+data_clean/
+hvd_fair_work/
+src/hvd_fair/data/
+src/hvd_fair/data_clean/
+src/hvd_fair/outputs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# LaTeX build files
+*.aux
+*.log
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls
+
+.DS_Store
