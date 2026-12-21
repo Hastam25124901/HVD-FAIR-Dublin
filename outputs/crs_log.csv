@@ -1,0 +1,4 @@
+source,native_crs,target_crs,note
+Tailte Eireann Small Areas 2022 (Hub GeoJSON),EPSG:2157,EPSG:2157,Hub GeoJSON is served in WGS84; the shapefile from the same item is ITM
+EPA INSPIRE stations (GML),http://www.opengis.net/def/crs/EPSG/0/4258,EPSG:2157,"gml:pos is lat,lon (EPSG:4258 axis order) - swapped to x=lon,y=lat; representativePoint also quotes legacy TM65 Irish Grid (EPSG:29902) as free text"
+EEA station register (ArcGIS REST),"EPSG:3857 served, requested outSR=4326",EPSG:2157,service default is Web Mercator; asked for WGS84

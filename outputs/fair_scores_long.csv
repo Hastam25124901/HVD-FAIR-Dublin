@@ -1,0 +1,76 @@
+key,indicator,score,evidence,source,group
+nta_gtfs,F1,1,"only portal URI, no adms:identifier",auto,F
+nta_gtfs,F2,1,"0 chars description, 4 keywords",auto,F
+nta_gtfs,F3,2,dcat:downloadURL on distributions,auto,F
+nta_gtfs,F4,2,data.gov.ie + data.europa.eu,auto,F
+nta_gtfs,A1,1,1/7 links HTTPS 200,auto,A
+nta_gtfs,A2,0,dct:accessRights missing,auto,A
+nta_gtfs,I1,0,MQA: neither (format label not from vocabulary),auto,I
+nta_gtfs,I2,1,1/4 vocabulary checks passed,auto,I
+nta_gtfs,I3,0,present: none,auto,I
+nta_gtfs,R1.1,1,"cc-by-4.0 on dataset, not recognised at distribution level",auto,R
+nta_gtfs,R1.2,1,"modified 2026-10-15, no provenance statement",auto,R
+nta_gtfs,R1.3,2,standard: GTFS,auto,R
+nta_gtfs,HVD1,2,cc-by-4.0,auto,HVD
+nta_gtfs,HVD2,2,"API=yes, bulk=yes",auto,HVD
+nta_gtfs,HVD3,2,data.gov.ie tags yes; data.europa.eu applicableLegislation yes,auto,HVD
+epa_aq_stations_hvd,F1,1,"only portal URI, no adms:identifier",auto,F
+epa_aq_stations_hvd,F2,1,"0 chars description, 6 keywords",auto,F
+epa_aq_stations_hvd,F3,2,dcat:downloadURL on distributions,auto,F
+epa_aq_stations_hvd,F4,2,data.gov.ie + data.europa.eu,auto,F
+epa_aq_stations_hvd,A1,2,1/1 links HTTPS 200,auto,A
+epa_aq_stations_hvd,A2,0,dct:accessRights missing,auto,A
+epa_aq_stations_hvd,I1,0,MQA: neither (format label not from vocabulary),auto,I
+epa_aq_stations_hvd,I2,1,1/4 vocabulary checks passed,auto,I
+epa_aq_stations_hvd,I3,0,present: none,auto,I
+epa_aq_stations_hvd,R1.1,1,"cc-by-4.0 on dataset, not recognised at distribution level",auto,R
+epa_aq_stations_hvd,R1.2,1,"modified 2025-12-09, no provenance statement",auto,R
+epa_aq_stations_hvd,R1.3,2,standard: INSPIRE EF (GML 3.2),auto,R
+epa_aq_stations_hvd,HVD1,2,cc-by-4.0,auto,HVD
+epa_aq_stations_hvd,HVD2,1,"API=no, bulk=yes",auto,HVD
+epa_aq_stations_hvd,HVD3,0,data.gov.ie tags no; data.europa.eu applicableLegislation no,auto,HVD
+epa_aq_data_hvd,F1,1,"only portal URI, no adms:identifier",auto,F
+epa_aq_data_hvd,F2,1,"0 chars description, 9 keywords",auto,F
+epa_aq_data_hvd,F3,2,dcat:downloadURL on distributions,auto,F
+epa_aq_data_hvd,F4,2,data.gov.ie + data.europa.eu,auto,F
+epa_aq_data_hvd,A1,2,1/1 links HTTPS 200,auto,A
+epa_aq_data_hvd,A2,0,dct:accessRights missing,auto,A
+epa_aq_data_hvd,I1,0,MQA: neither (format label not from vocabulary),auto,I
+epa_aq_data_hvd,I2,1,1/4 vocabulary checks passed,auto,I
+epa_aq_data_hvd,I3,0,present: none,auto,I
+epa_aq_data_hvd,R1.1,1,"cc-by-4.0 on dataset, not recognised at distribution level",auto,R
+epa_aq_data_hvd,R1.2,1,"modified 2025-12-09, no provenance statement",auto,R
+epa_aq_data_hvd,R1.3,2,standard: INSPIRE EF (GML 3.2),auto,R
+epa_aq_data_hvd,HVD1,2,cc-by-4.0,auto,HVD
+epa_aq_data_hvd,HVD2,1,"API=no, bulk=yes",auto,HVD
+epa_aq_data_hvd,HVD3,0,data.gov.ie tags no; data.europa.eu applicableLegislation no,auto,HVD
+tailte_sa_2022,F1,1,"only portal URI, no adms:identifier",auto,F
+tailte_sa_2022,F2,2,"1980 chars description, 3 keywords",auto,F
+tailte_sa_2022,F3,2,dcat:downloadURL on distributions,auto,F
+tailte_sa_2022,F4,2,data.gov.ie + data.europa.eu,auto,F
+tailte_sa_2022,A1,2,10/10 links HTTPS 200,auto,A
+tailte_sa_2022,A2,0,dct:accessRights missing,auto,A
+tailte_sa_2022,I1,0,MQA: neither (format label not from vocabulary),auto,I
+tailte_sa_2022,I2,0,0/4 vocabulary checks passed,auto,I
+tailte_sa_2022,I3,0,present: none,auto,I
+tailte_sa_2022,R1.1,0,no licence on the record,auto,R
+tailte_sa_2022,R1.2,2,dct:provenance + modified date,auto,R
+tailte_sa_2022,R1.3,2,standard: OGC (Shapefile / GeoJSON),auto,R
+tailte_sa_2022,HVD1,0,licence blank on portal,auto,HVD
+tailte_sa_2022,HVD2,2,"API=yes, bulk=yes",auto,HVD
+tailte_sa_2022,HVD3,0,data.gov.ie tags no; data.europa.eu applicableLegislation no,auto,HVD
+dcc_air_pollution,F1,1,"only portal URI, no adms:identifier",auto,F
+dcc_air_pollution,F2,2,"1266 chars description, 4 keywords",auto,F
+dcc_air_pollution,F3,2,dcat:downloadURL on distributions,auto,F
+dcc_air_pollution,F4,2,data.gov.ie + data.europa.eu,auto,F
+dcc_air_pollution,A1,2,10/10 links HTTPS 200,auto,A
+dcc_air_pollution,A2,0,dct:accessRights missing,auto,A
+dcc_air_pollution,I1,0,MQA: neither (format label not from vocabulary),auto,I
+dcc_air_pollution,I2,1,1/4 vocabulary checks passed,auto,I
+dcc_air_pollution,I3,0,present: none,auto,I
+dcc_air_pollution,R1.1,1,"cc-by-4.0 on dataset, not recognised at distribution level",auto,R
+dcc_air_pollution,R1.2,1,"modified 2026-09-22, no provenance statement",auto,R
+dcc_air_pollution,R1.3,0,standard: none declared,auto,R
+dcc_air_pollution,HVD1,2,cc-by-4.0,auto,HVD
+dcc_air_pollution,HVD2,1,"API=no, bulk=yes",auto,HVD
+dcc_air_pollution,HVD3,0,data.gov.ie tags no; data.europa.eu applicableLegislation no,auto,HVD
